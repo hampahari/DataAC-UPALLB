@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pendataan Air AC - UPA Lingkungan Lahan Basah</title>
+    <style>
+        :root {
+            --primary-color: #0056b3;
+            --bg-color: #f4f7f6;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            padding: 20px;
+            color: #333;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            padding: 20px 30px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+        h1, h2, h3 { text-align: center; color: var(--primary-color); }
+        .header-text { text-align: center; margin-bottom: 30px; }
+        
+        /* Form Styling */
+        .form-group {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 20px;
+            flex-wrap: wrap;
+        }
+        .form-group > div { flex: 1; min-width: 200px; }
+        label { display: block; font-weight: bold; margin-bottom: 5px; }
+        input[type="date"], input[type="number"], input[type="text"] {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            cursor: pointer;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+        button:hover { background-color: #004494; }
+        .btn-print { background-color: #28a745; margin-bottom: 20px; width: 100%; font-size: 16px; }
+        .btn-print:hover { background-color: #218838; }
+
+        /* Table Styling */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 30px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 12px;
+            text-align: left;
+        }
+        th { background-color: var(--primary-color); color: white; }
+        tbody tr:nth-child(even) { background-color: #f2f2f2; }
+
+        /* Print Media Query - Khusus Format A4 */
+        @media print {
+            @page { size: A4; margin: 20mm; }
+            body { background-color: white; padding: 0; }
+            .container { box-shadow: none; max-width: 100%; padding: 0; }
+            .no-print { display: none !important; }
+            table { page-break-inside: auto; }
+            tr { page-break-inside: avoid; page-break-after: auto; }
+            th { background-color: #eee; color: black; -webkit-print-color-adjust: exact; }
+            h1, h2, h3 { color: black; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header-text">
+        <h1>Sistem Pendataan Air AC</h1>
+        <h2>Kantor UPA Lingkungan Lahan Basah</h2>
+    </div>
+
+    <div class="no-print">
+        <h3>Input Data Baru</h3>
+        <form id="dataForm">
+            <div class="form-group">
+                <div>
+                    <label>Tanggal</label>
+                    <input type="date" id="tanggal" required>
+                </div>
+                <div>
+                    <label>Lokasi / Nama AC</label>
+                    <input type="text" id="lokasi" placeholder="Misal: Ruang Rapat Lt 1" required>
+                </div>
+                <div>
+                    <label>Volume Air (Liter)</label>
+                    <input type="number" id="volume" step="0.1" min="0" placeholder="0.0" required>
+                </div>
+            </div>
+            <button type="submit" style="width: 100%;">Simpan Data</button>
+        </form>
+        <hr style="margin: 30px 0; border: 1px solid #ddd;">
+        
+        <button class="btn-print" onclick="window.print()">🖨️ Cetak Laporan (Format A4)</button>
+    </div>
+
+    <h3>1. Data Perhitungan Harian</h3>
+    <table id="tableHarian">
+        <thead>
+            <tr>
+                <th>No</th>
+                <th>Tanggal</th>
+                <th>Lokasi AC</th>
+                <th>Volume (Liter)</th>
+                <th class="no-print">Aksi</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <h3>2. Rekap Perhitungan Mingguan</h3>
+    <table id="tableMingguan">
+        <thead>
+            <tr>
+                <th>Bulan - Tahun</th>
+                <th>Minggu Ke-</th>
+                <th>Total Volume (Liter)</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <h3>3. Rekap Perhitungan Bulanan</h3>
+    <table id="tableBulanan">
+        <thead>
+            <tr>
+                <th>Bulan</th>
+                <th>Tahun</th>
+                <th>Total Volume (Liter)</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <h3>4. Rekap Perhitungan Tahunan</h3>
+    <table id="tableTahunan">
+        <thead>
+            <tr>
+                <th>Tahun</th>
+                <th>Total Volume (Liter)</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<script>
+    // Inisialisasi Data dari LocalStorage
+    let dataAir = JSON.parse(localStorage.getItem('dataAirAC')) || [];
+
+    // Fungsi Format Tanggal
+    const formatDate = (dateString) => {
+        const options = { year: 'numeric', month: 'long', day: 'numeric' };
+        return new Date(dateString).toLocaleDateString('id-ID', options);
+    };
+
+    const getMonthName = (monthIndex) => {
+        const months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+        return months[monthIndex];
+    };
+
+    // Helper: Menghitung Minggu ke-berapa dalam bulan tersebut (1-5)
+    const getWeekOfMonth = (dateString) => {
+        const date = new Date(dateString);
+        return Math.ceil(date.getDate() / 7);
+    };
+
+    // Fungsi Hapus Data
+    const hapusData = (index) => {
+        if(confirm('Yakin ingin menghapus data ini?')) {
+            dataAir.splice(index, 1);
+            localStorage.setItem('dataAirAC', JSON.stringify(dataAir));
+            renderAllTables();
+        }
+    };
+
+    // Fungsi Render Semua Tabel
+    const renderAllTables = () => {
+        const tbHarian = document.querySelector('#tableHarian tbody');
+        const tbMingguan = document.querySelector('#tableMingguan tbody');
+        const tbBulanan = document.querySelector('#tableBulanan tbody');
+        const tbTahunan = document.querySelector('#tableTahunan tbody');
+
+        tbHarian.innerHTML = ''; tbMingguan.innerHTML = '';
+        tbBulanan.innerHTML = ''; tbTahunan.innerHTML = '';
+
+        if(dataAir.length === 0) {
+            tbHarian.innerHTML = '<tr><td colspan="5" style="text-align:center;">Belum ada data</td></tr>';
+            return;
+        }
+
+        // Urutkan data berdasarkan tanggal terbaru
+        let sortedData = [...dataAir].sort((a, b) => new Date(b.tanggal) - new Date(a.tanggal));
+
+        // Render Harian
+        sortedData.forEach((item, index) => {
+            tbHarian.innerHTML += `
+                <tr>
+                    <td>${index + 1}</td>
+                    <td>${formatDate(item.tanggal)}</td>
+                    <td>${item.lokasi}</td>
+                    <td>${item.volume} L</td>
+                    <td class="no-print"><button onclick="hapusData(${index})" style="background:#dc3545; padding:5px 10px;">Hapus</button></td>
+                </tr>
+            `;
+        });
+
+        // Agregasi Data
+        let rekapMingguan = {};
+        let rekapBulanan = {};
+        let rekapTahunan = {};
+
+        sortedData.forEach(item => {
+            const d = new Date(item.tanggal);
+            const year = d.getFullYear();
+            const month = d.getMonth();
+            const week = getWeekOfMonth(item.tanggal);
+            const vol = parseFloat(item.volume);
+
+            const keyTahunan = `${year}`;
+            const keyBulanan = `${year}-${month}`;
+            const keyMingguan = `${year}-${month}-${week}`;
+
+            rekapTahunan[keyTahunan] = (rekapTahunan[keyTahunan] || 0) + vol;
+            rekapBulanan[keyBulanan] = (rekapBulanan[keyBulanan] || 0) + vol;
+            rekapMingguan[keyMingguan] = (rekapMingguan[keyMingguan] || 0) + vol;
+        });
+
+        // Render Mingguan
+        Object.keys(rekapMingguan).sort().reverse().forEach(key => {
+            const [y, m, w] = key.split('-');
+            tbMingguan.innerHTML += `
+                <tr>
+                    <td>${getMonthName(m)} ${y}</td>
+                    <td>Minggu ke-${w}</td>
+                    <td>${rekapMingguan[key].toFixed(2)} L</td>
+                </tr>
+            `;
+        });
+
+        // Render Bulanan
+        Object.keys(rekapBulanan).sort().reverse().forEach(key => {
+            const [y, m] = key.split('-');
+            tbBulanan.innerHTML += `
+                <tr>
+                    <td>${getMonthName(m)}</td>
+                    <td>${y}</td>
+                    <td>${rekapBulanan[key].toFixed(2)} L</td>
+                </tr>
+            `;
+        });
+
+        // Render Tahunan
+        Object.keys(rekapTahunan).sort().reverse().forEach(key => {
+            tbTahunan.innerHTML += `
+                <tr>
+                    <td>${key}</td>
+                    <td>${rekapTahunan[key].toFixed(2)} L</td>
+                </tr>
+            `;
+        });
+    };
+
+    // Handle Form Submit
+    document.getElementById('dataForm').addEventListener('submit', function(e) {
+        e.preventDefault();
+        const tanggal = document.getElementById('tanggal').value;
+        const lokasi = document.getElementById('lokasi').value;
+        const volume = document.getElementById('volume').value;
+
+        dataAir.push({ tanggal, lokasi, volume });
+        localStorage.setItem('dataAirAC', JSON.stringify(dataAir));
+        
+        this.reset();
+        renderAllTables();
+    });
+
+    // Render tabel saat halaman pertama kali dimuat
+    renderAllTables();
+    
+    // Set default value tanggal ke hari ini
+    document.getElementById('tanggal').valueAsDate = new Date();
+</script>
+
+</body>
+</html>
